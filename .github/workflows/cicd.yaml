@@ -150,7 +150,7 @@ jobs:
               POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
               POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
               IMAGE_TAG: dev
-              APP_PORT: "3000"
+              APP_PORT: "3001"
             with:
               host: ${{ secrets.DEV_EC2_HOST }}
               username: ${{ secrets.EC2_USER }}
