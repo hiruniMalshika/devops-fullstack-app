@@ -144,8 +144,9 @@ jobs:
               script: |
                 cd ~/devops-app
                 echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-                IMAGE_TAG=dev APP_PORT=3001 docker compose --env-file .env.dev -p devops-dev -f docker-compose.prod.yml pull
-                IMAGE_TAG=dev APP_PORT=3001 docker compose --env-file .env.dev -p devops-dev -f docker-compose.prod.yml up -d
+                docker compose -p devops-dev -f docker-compose.prod.yml pull
+                docker compose -p devops-dev -f docker-compose.prod.yml up -d
+                docker logout ghcr.io
     # ==========================================
   # 3. CD: DEPLOY TO QA (Auto on qa merge)
   # ==========================================
@@ -172,10 +173,11 @@ jobs:
             key: ${{ secrets.EC2_SSH_KEY }}
             envs: GITHUB_OWNER,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,IMAGE_TAG,APP_PORT
             script: |
-              cd ~/devops-app
-              echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-              IMAGE_TAG=qa APP_PORT=3002 docker compose --env-file .env.qa -p devops-qa -f docker-compose.prod.yml pull
-              IMAGE_TAG=qa APP_PORT=3002 docker compose --env-file .env.qa -p devops-qa -f docker-compose.prod.yml up -d
+                cd ~/devops-app
+                echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+                docker compose -p devops-qa -f docker-compose.prod.yml pull
+                docker compose -p devops-qa -f docker-compose.prod.yml up -d
+                docker logout ghcr.io
 
       # ==========================================
   # 4. CD: DEPLOY TO PROD (Manual Approval Gate)
@@ -205,5 +207,5 @@ jobs:
             script: |
               cd ~/devops-app
               echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-              IMAGE_TAG=prod APP_PORT=80 docker compose --env-file .env.prod -p devops-prod -f docker-compose.prod.yml pull
-              IMAGE_TAG=prod APP_PORT=80 docker compose --env-file .env.prod -p devops-prod -f docker-compose.prod.yml up -d
+              docker compose -p devops-prod -f docker-compose.prod.yml pull
+              docker compose -p devops-prod -f docker-compose.prod.yml up -d
