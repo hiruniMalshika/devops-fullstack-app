@@ -14,6 +14,10 @@ jobs:
     ci-build-and-test:
       name: CI - Test, Security Scan & Build
       runs-on: ubuntu-latest
+      env:
+        POSTGRES_DB: ci_test_db
+        POSTGRES_USER: ci_test_user
+        POSTGRES_PASSWORD: te2334rwyus
       outputs:
         owner: ${{ steps.meta.outputs.owner }}
         env_tag: ${{ steps.meta.outputs.env_tag }}
