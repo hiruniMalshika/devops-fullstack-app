@@ -25,16 +25,26 @@ jobs:
       steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-      - name: Set Metadata & Tags
+
+      - name: Set Image Metadata
         id: meta
         run: |
-          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
-          echo "sha_tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          if [ "${GITHUB_REF_NAME}" = "main" ]; then
-            echo "env_tag=prod" >> "$GITHUB_OUTPUT"
-          else
-            echo "env_tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          fi
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "owner=$OWNER" >> $GITHUB_OUTPUT
+
+          case "${{ github.ref }}" in
+            refs/heads/main)
+              echo "env_tag=prod" >> $GITHUB_OUTPUT
+              ;;
+            refs/heads/qa)
+              echo "env_tag=qa" >> $GITHUB_OUTPUT
+              ;;
+            *)
+              echo "env_tag=dev" >> $GITHUB_OUTPUT
+              ;;
+          esac
+
+          echo "sha_tag=${{ github.sha }}" >> $GITHUB_OUTPUT
           
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -92,7 +102,7 @@ jobs:
         if: always()
         run: docker compose down -v
 
-      - name: Log in to GHCR
+      - name: Log in to GitHub Container Registry
         if: github.event_name == 'push'
         uses: docker/login-action@v3
         with:
@@ -103,19 +113,24 @@ jobs:
       - name: Push Backend & Frontend Images to GHCR
         if: github.event_name == 'push'
         run: |
-          OWNER="${{ steps.meta.outputs.owner }}"
-          ENV_TAG="${{ steps.meta.outputs.env_tag }}"
-          SHA_TAG="${{ steps.meta.outputs.sha_tag }}"
+            set -e
+            OWNER="${{ steps.meta.outputs.owner }}"
+            if [ -z "$OWNER" ]; then
+              OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+            fi
 
-          docker tag devops-app-backend:ci ghcr.io/$OWNER/devops-app-backend:$ENV_TAG
-          docker tag devops-app-backend:ci ghcr.io/$OWNER/devops-app-backend:$ENV_TAG-$SHA_TAG
-          docker push ghcr.io/$OWNER/devops-app-backend:$ENV_TAG
-          docker push ghcr.io/$OWNER/devops-app-backend:$ENV_TAG-$SHA_TAG
+            ENV_TAG="${{ steps.meta.outputs.env_tag }}"
+            SHA_TAG="${{ steps.meta.outputs.sha_tag }}"
 
-          docker tag devops-app-frontend:ci ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG
-          docker tag devops-app-frontend:ci ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG-$SHA_TAG
-          docker push ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG
-          docker push ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG-$SHA_TAG
+            docker tag devops-app-backend:ci ghcr.io/$OWNER/devops-app-backend:$ENV_TAG
+            docker tag devops-app-backend:ci ghcr.io/$OWNER/devops-app-backend:$ENV_TAG-$SHA_TAG
+            docker push ghcr.io/$OWNER/devops-app-backend:$ENV_TAG
+            docker push ghcr.io/$OWNER/devops-app-backend:$ENV_TAG-$SHA_TAG
+
+            docker tag devops-app-frontend:ci ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG
+            docker tag devops-app-frontend:ci ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG-$SHA_TAG
+            docker push ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG
+            docker push ghcr.io/$OWNER/devops-app-frontend:$ENV_TAG-$SHA_TAG
   # ==========================================
   # 2. CD: DEPLOY TO DEV (Auto on dev push)
   # ==========================================
@@ -135,7 +150,7 @@ jobs:
               POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
               POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
               IMAGE_TAG: dev
-              APP_PORT: "3001"
+              APP_PORT: "3000"
             with:
               host: ${{ secrets.DEV_EC2_HOST }}
               username: ${{ secrets.EC2_USER }}
@@ -185,7 +200,7 @@ jobs:
   # 4. CD: DEPLOY TO PROD (Manual Approval Gate)
   # ==========================================
     deploy-prod:
-      name: Deploy to PRODUCTION
+      name: Deploy to PRODUCTION 
       needs: ci-build-and-test
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
       runs-on: ubuntu-latest
@@ -200,7 +215,7 @@ jobs:
             POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
             POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
             IMAGE_TAG: prod
-            APP_PORT: "80"
+            APP_PORT: "3000"
           with:
             host: ${{ secrets.PROD_EC2_HOST }}
             username: ${{ secrets.EC2_USER }}
