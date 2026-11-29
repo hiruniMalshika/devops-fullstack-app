@@ -130,7 +130,7 @@ jobs:
           - name: Deploy Dev Stack via SSH
             uses: appleboy/ssh-action@v1.0.3
             env:
-              GITHUB_OWNER: ${{ steps.meta.outputs.owner }}
+              GITHUB_OWNER: ${{ needs.ci-build-and-test.outputs.owner }}
               POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
               POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
               POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -142,6 +142,7 @@ jobs:
               key: ${{ secrets.EC2_SSH_KEY }}
               envs: GITHUB_OWNER,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,IMAGE_TAG,APP_PORT
               script: |
+                set -e
                 cd ~/devops-app
                 echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
                 docker compose -p devops-dev -f docker-compose.prod.yml pull
@@ -173,6 +174,7 @@ jobs:
             key: ${{ secrets.EC2_SSH_KEY }}
             envs: GITHUB_OWNER,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,IMAGE_TAG,APP_PORT
             script: |
+                set -e
                 cd ~/devops-app
                 echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
                 docker compose -p devops-qa -f docker-compose.prod.yml pull
@@ -205,6 +207,7 @@ jobs:
             key: ${{ secrets.EC2_SSH_KEY }}
             envs: GITHUB_OWNER,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,IMAGE_TAG,APP_PORT
             script: |
+              set -e
               cd ~/devops-app
               echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
               docker compose -p devops-prod -f docker-compose.prod.yml pull
