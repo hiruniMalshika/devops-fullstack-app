@@ -72,32 +72,24 @@ jobs:
           severity: "CRITICAL,HIGH"
 
       - name: Run Full-Stack Integration Test (Compose)
-        env:
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
         run: |
-          docker compose up -d --build
-          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 \
-            http://localhost:3000/api/health
-          response=$(curl --fail --silent --show-error \
-            -H "Content-Type: application/json" \
-            -d '{"name":"CI Quality Gate Check"}' \
-            http://localhost:3000/api/items)
-          echo "$response" | grep -F '"name":"CI Quality Gate Check"'
+            docker compose up -d --build
+            curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 2 \
+              http://localhost:3000/api/health
+            response=$(curl --fail --silent --show-error \
+              -H "Content-Type: application/json" \
+              -d '{"name":"CI Quality Gate Check"}' \
+              http://localhost:3000/api/items)
+            echo "$response" | grep -F '"name":"CI Quality Gate Check"'
 
       - name: Show Compose Logs on Failure
         if: failure()
         run: |
-          docker compose ps
-          docker compose logs db backend frontend
+            docker compose ps
+            docker compose logs db backend frontend
 
       - name: Stop Compose Stack
         if: always()
-        env:
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
         run: docker compose down -v
 
       - name: Log in to GHCR
