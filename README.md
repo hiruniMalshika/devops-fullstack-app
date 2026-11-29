@@ -1,61 +1,68 @@
-# CI/CD Practice App
+# Production-Grade Multi-Environment DevOps Pipeline & Observability Stack
 
-A small full-stack item list built with React, Express, and PostgreSQL. Docker
-Compose starts the frontend, API, and database together.
+End-to-end automated CI/CD deployment pipeline, Infrastructure as Code (IaC), reverse proxy networking with automated SSL, and full-stack observability for a containerized Node.js, React, and PostgreSQL application on AWS EC2.
 
-## Run locally with Docker Compose
+---
 
-Create a local `.env` file from the example, then start the services:
+## System Architecture
 
-```sh
-cp .env.example .env
-# Edit .env and set POSTGRES_PASSWORD to a strong local password.
-docker compose up --build
+```mermaid
+flowchart TD
+    Dev[Developer Push: dev / qa / main] --> GHA[GitHub Actions CI/CD]
+    GHA -->|Build, Scan & Push| GHCR[(GitHub Container Registry)]
+    GHA -->|SSH Deploy| EC2[AWS EC2 - Ubuntu 24.04]
+
+    subgraph EC2_Host [AWS EC2 Instance - Provisioned via Terraform]
+        Nginx[Nginx Reverse Proxy + Let's Encrypt SSL]
+        
+        Nginx -->|hiruni-dev.duckdns.org| DevStack[Dev Stack :3001]
+        Nginx -->|hiruni-qa.duckdns.org| QAStack[QA Stack :3002]
+        Nginx -->|hiruni-prod.duckdns.org| ProdStack[Prod Stack :3000]
+        Nginx -->|hiruni-monitor.duckdns.org| Grafana[Grafana :3005]
+
+        Prom[Prometheus :9090] --> NodeExp[Node Exporter]
+        Prom --> cAdv[cAdvisor]
+        Grafana --> Prom
+    end
+
+    Grafana -->|Alerting Rules| TG[Telegram Bot Notifications]
 ```
+## Live Environments
 
-Open [http://localhost:3000](http://localhost:3000). Add an item using the form;
-it is stored in PostgreSQL and remains available across container restarts in a
-named Docker volume.
+| Environment | URL | Branch Trigger | Host Port |
+| :--- | :--- | :--- | :--- |
+| **Development** | https://hiruni-dev.duckdns.org | `dev` | `3001` |
+| **QA / Staging** | https://hiruni-qa.duckdns.org | `qa` | `3002` |
+| **Production** | https://hiruni-prod.duckdns.org | `main` (Manual Approval) | `3000` |
+| **Monitoring** | https://hiruni-monitor.duckdns.org | Isolated Stack | `3005` |
 
-To stop the services, press `Ctrl+C`, then run:
+---
 
-```sh
-docker compose down
-```
+## Tech Stack & DevOps Tooling
 
-To also delete the saved database volume and its items, run
-`docker compose down -v`.
+* **Application:** Node.js, React, PostgreSQL 16 (Alpine)
+* **Containerization:** Multi-stage Dockerfiles, Docker Compose (isolated project namespaces)
+* **CI/CD:** GitHub Actions, GitHub Container Registry (GHCR), Environment Protection Rules
+* **Infrastructure as Code:** Terraform (AWS EC2, Security Groups, Key Pairs, User Data bootstrapping)
+* **Networking & Security:** Nginx Reverse Proxy, DuckDNS, Certbot / Let's Encrypt HTTPS, Non-root container users, Swap memory optimization
+* **Observability & Alerting:** Prometheus, Grafana, Node Exporter, cAdvisor, Telegram Bot API Alerts
 
-The API is available through the frontend's Nginx reverse proxy at
-`http://localhost:3000/api`. Its endpoints are `GET /api/items`,
-`POST /api/items` (JSON body `{"name":"Example item"}`), and `GET /api/health`.
-The backend is not published directly to the host, so its port does not conflict
-with other local services.
+---
 
-## Store credentials in GitHub Actions secrets
+## Key Features Implemented
 
-1. In your GitHub repository, open **Settings → Secrets and variables → Actions**.
-2. Select **New repository secret** and add these three secrets:
-   - `POSTGRES_DB` — database name (for example, `cicdpractice`)
-   - `POSTGRES_USER` — database username
-   - `POSTGRES_PASSWORD` — a strong, unique password
-3. Keep the real `.env` file local. It is ignored by Git; do not commit it or
-   paste its values into workflow files.
+1. **Automated Environment Promotion:** Pushing to `dev` or `qa` triggers automated container builds and deployments. Merging to `main` enforces a GitHub Environment approval gate before deploying to Production.
+2. **Zero Port Collisions:** Isolated Docker Compose project names (`devops-dev`, `devops-qa`, `devops-prod`) with dynamic port mapping (`APP_PORT`) bound strictly to `127.0.0.1` behind Nginx.
+3. **Infrastructure as Code:** Reproducible AWS infrastructure under `terraform/` that bootstraps Docker, Nginx, and Certbot automatically on instance launch.
+4. **Proactive Monitoring & Incident Alerting:** Real-time host (CPU/RAM/Disk) and container metrics visualized in Grafana, integrated with Telegram Bot alerts for high memory consumption (`>90%`) and container downtime.
 
-GitHub Actions secrets are not automatically available to Docker Compose. This
-project's Compose integration job passes them as environment variables and runs
-only on pushes to `main`:
+---
 
-```yaml
-- name: Start Compose stack
-  run: docker compose up -d --build
-  env:
-    POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-    POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-    POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-```
+### Step 4: Final Commit & Push කරන්න
 
-The workflow builds the backend and frontend on pushes and pull requests. The
-Compose integration test runs only on pushes to `main`, where repository secrets
-are available. GitHub does not expose repository secrets to workflows triggered
-by pull requests from forks.
+ඔයාගේ `nginx/devops-app.conf`, `monitoring/`, `terraform/`, සහ `README.md` files ටික GitHub එකට push කරන්න:
+
+```bash
+git add .
+git commit -m "docs: add architecture diagram, monitoring configs, and production README"
+git push origin main
